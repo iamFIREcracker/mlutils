@@ -686,9 +686,10 @@ Personal list of utils to make Common Lisp feel a bit more like home
 
 <a id="x-28MLUTILS-3ASTRING-STARTS-WITH-P-20FUNCTION-29"></a>
 
-- [function] **STRING-STARTS-WITH-P** *PREFIX S*
+- [function] **STRING-STARTS-WITH-P** *PREFIX S &KEY (START 0)*
 
-    Returns `T` if the first few characters of `s` are equal to `prefix`.
+    Returns `T` if the first few characters of `s` starting from `start` (which
+    defaults to 0), are equal to `prefix`.
 
 <a id="x-28MLUTILS-3ASUBDIVIDE-20FUNCTION-29"></a>
 

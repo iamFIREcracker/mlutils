@@ -1374,10 +1374,11 @@ stopped."
          (string= suffix s :start2 (- (length s) (length suffix)))))
   
 
-  (defun string-starts-with-p (prefix s)
-    "Returns T if the first few characters of `s` are equal to `prefix`."
-    (and (<= (length prefix) (length s))
-         (string= prefix s :end2 (length prefix))))
+  (defun string-starts-with-p (prefix s &key (start 0))
+    "Returns T if the first few characters of `s` starting from `start` (which
+defaults to 0), are equal to `prefix`."
+    (and (<= (length prefix) (- (length s) start))
+         (string= prefix s :start2 start :end2 (+ (length prefix) start))))
   
 
   (defun subdivide (sequence chunk-size)
