@@ -2,7 +2,7 @@
 ;;;; See http://quickutil.org for details.
 
 ;;;; To regenerate:
-;;;; (qtlc:save-utils-as "mlutils.lisp" :utilities '(:@ :AAND :AIF :ALIST :ALIST-KEYS :ALIST-VALUES :APPENDF :APROG1 :ASSOC-VALUE :AWHEN :BND* :BND1 :CONTINUABLE :D-B :DBG :DBGL :DOALIST :DOESEQ :DOHASH :DOHASHK :DOHASHV :DOLISTS :DORANGE :DORANGEI :DOSEQ :DOSEQS :DOSUBLISTS :ENUMERATE :FLET* :FN :HASH-TABLE-KEYS :HASH-TABLE-VALUES :IF-LET :IF-NOT :IOTA :KEEP-IF :KEEP-IF-NOT :LAST-ELT :LET1 :LOOPING :M-V-B :MAKE-KEYWORD :MKLIST :ONCE-ONLY :PLIST-KEYS :PLIST-VALUES :PMX :PR :PRN :PROG1-LET :PRS :PSX :RANGE :RECURSIVELY :REPEAT :RETRIABLE :SPLIT :SPLIT-SEQUENCE :SPR :SPRN :SPRS :STRING-ENDS-WITH-P :STRING-STARTS-WITH-P :SUBDIVIDE :SYMB :TAKE :UNDEFCLASS :UNDEFCONSTANT :UNDEFMACRO :UNDEFMETHOD :UNDEFPACKAGE :UNDEFPARAMETER :UNDEFUN :UNDEFVAR :UNTIL :VALUE-AT :W/GENSYMS :W/SLOTS :WHEN-LET :WHEN-NOT :WHILE :WHILE-NOT :WITH-GENSYMS :ZAPF :~> :~>>) :ensure-package T :package "MLUTILS")
+;;;; (qtlc:save-utils-as "mlutils.lisp" :utilities '(:@ :AAND :AIF :ALIST :ALIST-KEYS :ALIST-VALUES :APPENDF :APROG1 :ASSOC-VALUE :AWHEN :BND* :BND1 :CONTINUABLE :D-B :DBG :DBGL :DOALIST :DOESEQ :DOHASH :DOHASHK :DOHASHV :DOLISTS :DORANGE :DORANGEI :DOSEQ :DOSEQS :DOSUBLISTS :ECOND :ENUMERATE :FLET* :FN :HASH-TABLE-KEYS :HASH-TABLE-VALUES :IF-LET :IF-NOT :IOTA :KEEP-IF :KEEP-IF-NOT :LAST-ELT :LET1 :LOOPING :M-V-B :MAKE-KEYWORD :MKLIST :ONCE-ONLY :PCASE :PLIST-KEYS :PLIST-VALUES :PMX :PR :PRN :PROG1-LET :PRS :PSX :RANGE :RECURSIVELY :REPEAT :RETRIABLE :SPLIT :SPLIT-SEQUENCE :SPR :SPRN :SPRS :STRING-ENDS-WITH-P :STRING-STARTS-WITH-P :SUBDIVIDE :SYMB :TAKE :UNDEFCLASS :UNDEFCONSTANT :UNDEFMACRO :UNDEFMETHOD :UNDEFPACKAGE :UNDEFPARAMETER :UNDEFUN :UNDEFVAR :UNTIL :VALUE-AT :W/GENSYMS :W/SLOTS :WHEN-LET :WHEN-NOT :WHILE :WHILE-NOT :WITH-GENSYMS :ZAPF :~> :~>>) :ensure-package T :package "MLUTILS")
 
 (eval-when (:compile-toplevel :load-toplevel :execute)
   (unless (find-package "MLUTILS")
@@ -21,16 +21,17 @@
                                          :MAKE-GENSYM-LIST :ONCE-ONLY :DOALIST
                                          :DOESEQ :DOHASH :DOHASHK :DOHASHV
                                          :DOLISTS :DORANGE :DORANGEI :DOSEQ
-                                         :DOSEQS :DOSUBLISTS :ENUMERATE :FLET*
-                                         :FN :MAPHASH-KEYS :HASH-TABLE-KEYS
-                                         :MAPHASH-VALUES :HASH-TABLE-VALUES
-                                         :IF-LET :IF-NOT :IOTA :KEEP-IF
-                                         :KEEP-IF-NOT :NON-ZERO-P :EMPTYP
-                                         :SAFE-ENDP :CIRCULAR-LIST
+                                         :DOSEQS :DOSUBLISTS :ECOND :ENUMERATE
+                                         :FLET* :FN :MAPHASH-KEYS
+                                         :HASH-TABLE-KEYS :MAPHASH-VALUES
+                                         :HASH-TABLE-VALUES :IF-LET :IF-NOT
+                                         :IOTA :KEEP-IF :KEEP-IF-NOT
+                                         :NON-ZERO-P :EMPTYP :SAFE-ENDP
+                                         :CIRCULAR-LIST
                                          :PROPER-LIST-LENGTH/LAST-CAR
                                          :PROPER-LIST-P :PROPER-LIST
                                          :PROPER-SEQUENCE :LAST-ELT :LOOPING
-                                         :M-V-B :MAKE-KEYWORD :MKLIST
+                                         :M-V-B :MAKE-KEYWORD :MKLIST :PCASE
                                          :PLIST-KEYS :PLIST-VALUES :PMX :PR
                                          :PRN :PROG1-LET :PRS :PSX :RANGE
                                          :RECURSIVELY :REPEAT :RETRIABLE
@@ -623,6 +624,35 @@ Also, unlike DOSEQ, DOSEQS does not expand into a LOOP form which means `var1`,
     `(loop :for ,var :on ,list :do ,@body ,@(when result? `(:finally (return ,result)))))
   
 
+  (defmacro econd (&rest clauses)
+    "Like COND, except ECOND will signal an ERROR if none of the `clauses` match.
+ECOND is to COND what ECASE is to CASE.
+
+Each clause should be of the form (test-form form*), where test-form is evaluated
+first, and if it returns true, the remaining forms in that clause are evaluated
+and the last value is returned.
+
+If no test-form evaluates to true, ECOND signals an error, unlike COND which
+would return NIL.
+
+Examples:
+
+    (econd ((> x 10) (print \"Greater than 10\"))
+           ((< x 0)  (print \"Negative\")))
+    ;; Signals error if x is between 0 and 10 inclusive
+
+    (econd ((null lst) nil)
+           ((consp lst) (car lst)))
+    ;; Signals error if lst is neither NIL nor a CONS
+
+    ;; Compare with regular COND:
+    (cond ((> x 10) (print \"Greater than 10\"))
+          ((< x 0)  (print \"Negative\")))
+    ;; Returns NIL if x is between 0 and 10 inclusive
+"
+    `(cond ,@(append clauses `((t (error "None of the specified clauses matched."))))))
+  
+
   (defgeneric enumerate (x &key start)
     (:documentation "Equivalent to `(zip (iota (length x)) x)`."))
 
@@ -972,61 +1002,69 @@ E.g. COLLECT! is compatible with APPEND!, but not with SUM!"
       (thereis! nil)
       (spr! "")))
 
-  (defgeneric %expand-keyword-into-label (k result last short-circuit-tag)
-    (:method ((k (eql 'collect!)) result last short-circuit-tag)
+  (defgeneric %expand-keyword-into-label (k result result-aux last short-circuit-tag)
+    (:method ((k (eql 'collect!)) result result-aux last short-circuit-tag)
       `(,(intern "COLLECT!") (item)
          (if (not ,last)
            (prog1 (push item ,result)
              (setf ,last ,result))
            (prog1 (push item (cdr ,last))
              (setf ,last (cdr ,last))))))
-    (:method ((k (eql 'append!)) result last short-circuit-tag)
+    (:method ((k (eql 'append!)) result result-aux last short-circuit-tag)
       `(,(intern "APPEND!") (item)
          (setf ,result (append ,result item)
                ,last (last item))
          item))
-    (:method ((k (eql 'adjoin!)) result last short-circuit-tag)
-      `(,(intern "ADJOIN!") (item &rest adjoin-args)
-         (setf ,result (apply #'adjoin item ,result adjoin-args))))
-    (:method ((k (eql 'push!)) result last short-circuit-tag)
+    (:method ((k (eql 'adjoin!)) result result-aux last short-circuit-tag)
+      `(,(intern "ADJOIN!") (item &rest adjoin-args &key (test 'equal) &allow-other-keys)
+         (setf ,result (apply #'adjoin item ,result :test test adjoin-args))))
+    (:method ((k (eql 'push!)) result result-aux last short-circuit-tag)
       `(,(intern "PUSH!") (item)
          (setf ,result (cons item ,result))))
-    (:method ((k (eql 'sum!)) result last short-circuit-tag)
+    (:method ((k (eql 'sum!)) result result-aux last short-circuit-tag)
       `(,(intern "SUM!") (item)
          (incf ,result item)))
-    (:method ((k (eql 'multiply!)) result last short-circuit-tag)
+    (:method ((k (eql 'multiply!)) result result-aux last short-circuit-tag)
       `(,(intern "MULTIPLY!") (item)
          (setf ,result (* ,result item))))
-    (:method ((k (eql 'count!)) result last short-circuit-tag)
+    (:method ((k (eql 'count!)) result result-aux last short-circuit-tag)
       `(,(intern "COUNT!") (item)
          (when item
            (incf ,result))))
-    (:method ((k (eql 'minimize!)) result last short-circuit-tag)
-      `(,(intern "MINIMIZE!") (item)
-         (setf ,result (min (or ,result item) item))))
-    (:method ((k (eql 'maximize!)) result last short-circuit-tag)
-      `(,(intern "MAXIMIZE!") (item)
-         (setf ,result (max (or ,result item) item))))
-    (:method ((k (eql 'always!)) result last short-circuit-tag)
+    (:method ((k (eql 'minimize!)) result result-aux last short-circuit-tag)
+      `(,(intern "MINIMIZE!") (item &key (predicate '<) (key 'identity))
+         (if (not ,result)
+           (setf ,result-aux (funcall key item) ,result item)
+           (let ((aux (funcall key item)))
+             (if (funcall predicate aux ,result-aux)
+               (setf ,result-aux aux ,result item))))))
+    (:method ((k (eql 'maximize!)) result result-aux last short-circuit-tag)
+      `(,(intern "MAXIMIZE!") (item &key (predicate '>) (key 'identity))
+         (if (not ,result)
+           (setf ,result-aux (funcall key item) ,result item)
+           (let ((aux (funcall key item)))
+             (if (funcall predicate aux ,result-aux)
+               (setf ,result-aux aux ,result item))))))
+    (:method ((k (eql 'always!)) result result-aux last short-circuit-tag)
       `(,(intern "ALWAYS!") (item)
          (if (not item)
            (progn
              (setf ,result nil)
              (throw ',short-circuit-tag nil))
            item)))
-    (:method ((k (eql 'never!)) result last short-circuit-tag)
+    (:method ((k (eql 'never!)) result result-aux last short-circuit-tag)
       `(,(intern "NEVER!") (item)
          (if item
            (progn
              (setf ,result nil)
              (throw ',short-circuit-tag nil))
            t)))
-    (:method ((k (eql 'thereis!)) result last short-circuit-tag)
+    (:method ((k (eql 'thereis!)) result result-aux last short-circuit-tag)
       `(,(intern "THEREIS!") (item)
          (when item
            (setf ,result item)
            (throw ',short-circuit-tag item))))
-    (:method ((k (eql 'spr!)) result last short-circuit-tag)
+    (:method ((k (eql 'spr!)) result result-aux last short-circuit-tag)
       `(,(intern "SPR!") (&rest args)
          (setf ,result (apply #'spr ,result args)))))
 
@@ -1069,11 +1107,12 @@ Examples:
   "
     (let1 keywords (remove-duplicates (%extract-reduce-keywords body))
       (%assert-compatible-reduce-keywords keywords)
-      (with-gensyms (short-circuit-tag result last)
-        (let1 labels (mapcar (lambda (k) (%expand-keyword-into-label k result last short-circuit-tag)) keywords)
+      (with-gensyms (short-circuit-tag result result-aux last)
+        (let1 labels (mapcar (lambda (k) (%expand-keyword-into-label k result result-aux last short-circuit-tag)) keywords)
           `(let* ((,result ,(%initialize-result keywords))
+                  (,result-aux nil)
                   (,last nil))
-             (declare (ignorable ,last))
+             (declare (ignorable ,result-aux ,last))
              (labels (,@labels)
                (catch ',short-circuit-tag
                  ,@body
@@ -1092,6 +1131,92 @@ Examples:
     (if (listp obj)
       obj
       (list obj)))
+  
+
+  (defmacro pcase (predicate datum &rest clauses)
+    "PCASE (predicate-case) and EPCASE are macros that allow the conditional
+execution of a body of forms in a clause that is selected by matching `datum`
+against the clause key using `predicate`.
+
+Arguments:
+
+predicate - A function of two arguments that compares `datum` with each clause key
+datum     - The value to match against clause keys
+clauses   - List of clauses of the form (key form*)
+
+Each clause's key is compared to `datum` using predicate. When a match is found,
+the remaining forms in that clause are evaluated and the last value is returned.
+If no clauses match, PCASE will return NIL, while EPCASE will signal a non
+coninuable error.
+
+Examples:
+
+    ;; String matching example
+    (pcase string= gate
+      (\"AND\" (print 'and-gate))
+      (\"OR\"  (print 'or-gate))
+      (\"XOR\" (print 'xor-gate)))
+
+    ;; Sequence prefix matching
+    (pcase mismatch command
+      (\"help\"    (show-help))
+      (\"version\" (show-version))
+      (\"quit\"    (quit-application)))
+
+    ;; Custom predicate example
+    (pcase (lambda (x y) (< (abs (- x y)) 0.001))
+       value
+       (1.0 \"approximately one\")
+       (2.0 \"approximately two\"))
+
+Notes:
+- Datum is evaluated exactly once"
+    (let* (($datum (gensym "datum"))
+           (clauses (loop :for cls :in clauses
+                          :collect (destructuring-bind (test &rest rest) cls
+                                     `((,predicate ,$datum ,test) ,@rest)))))
+      `(let ((,$datum ,datum))
+         (cond ,@clauses))))
+
+  (defmacro epcase (predicate datum &rest clauses)
+    "PCASE (predicate-case) and EPCASE are macros that allow the conditional
+execution of a body of forms in a clause that is selected by matching `datum`
+against the clause key using `predicate`.
+
+Arguments:
+
+predicate - A function of two arguments that compares `datum` with each clause key
+datum     - The value to match against clause keys
+clauses   - List of clauses of the form (key form*)
+
+Each clause's key is compared to `datum` using predicate. When a match is found,
+the remaining forms in that clause are evaluated and the last value is returned.
+If no clauses match, PCASE will return NIL, while EPCASE will signal a non
+coninuable error.
+
+Examples:
+
+    ;; String matching example
+    (pcase string= gate
+      (\"AND\" (print 'and-gate))
+      (\"OR\"  (print 'or-gate))
+      (\"XOR\" (print 'xor-gate)))
+
+    ;; Sequence prefix matching
+    (pcase mismatch command
+      (\"help\"    (show-help))
+      (\"version\" (show-version))
+      (\"quit\"    (quit-application)))
+
+    ;; Custom predicate example
+    (pcase (lambda (x y) (< (abs (- x y)) 0.001))
+       value
+       (1.0 \"approximately one\")
+       (2.0 \"approximately two\"))
+
+Notes:
+- Datum is evaluated exactly once"
+    `(pcase ,predicate ,datum ,@(append clauses `((t (error "None of the specified clauses matched."))))))
   
 
   (defun plist-keys (plist)
@@ -1130,11 +1255,24 @@ without altering the original behavior.
     (first args))
   
 
-  (defmacro prog1-let ((name result-form) &body body)
-    "Like PROG1, except it lets you bind the result of the `result-form` (i.e., the returned
-form) to `name` (via LET) for the scope of `body`.
+  (defmacro prog1-let (name result-form &body body)
+    "Evaluates `result-form`, binds its value to `name`, executes `body`, and
+finally return `name`.  Similar to PROG1 but maintains the binding of
+the result throughout `body`'s execution.
 
-Inspired by ActiveSupport: Object#returning
+Example:
+
+    (prog1-let x (list 1 2 3)
+       (setf (first x) 10)    ; modifies the list
+       (print x))             ; prints (10 2 3)
+    => (10 2 3)               ; returns the modified list
+
+    (prog1-let x (make-hash-table)
+       (setf (gethash 'hello x) t)                   ; modifies the hash-table
+       (setf (gethash 'world x) t)                   ; modifies it again
+    => #<HASH-TABLE :TEST EQL :COUNT 2 {700AB03913}> ; returns the initialized hash-table
+
+Inspired by ActiveSupport's Object#returning from Ruby on Rails:
 https://weblog.jamisbuck.org/2006/10/27/mining-activesupport-object-returning.html"
     (prog1-let-expand name result-form body))
 
@@ -1187,12 +1325,16 @@ provided, then apply it to each number."
 
 `bindings` should contain a list of symbols and (optional) starting values.
 
-In `body` the symbol `recur` will be bound to the function for recurring."
+In `body` the symbol `recur` will be bound to the function for recurring.
+
+Note: RECURSIVELY expansion is wrapped inside a NIL BLOCK, which makes it super
+convinient to break out of the recursion loop with a simple call to RETURN."
     (let ((names (mapcar #'(lambda (b) (if (atom b) b (first b))) bindings))
           (values (mapcar #'(lambda (b) (if (atom b) nil (second b))) bindings)))
-      `(labels ((,(intern "RECUR") (,@names)
-                 ,@body))
-         (,(intern "RECUR") ,@values))))
+      `(block nil
+         (labels ((,(intern "RECUR") (,@names)
+                   ,@body))
+           (,(intern "RECUR") ,@values)))))
   )                                        ; eval-when
 
   (defmacro repeat (n &body body)
@@ -1732,15 +1874,15 @@ Examples:
   (export '(@ aand aif alist alist-keys alist-values appendf aprog1 assoc-value
             rassoc-value awhen bnd* bnd1 continuable d-b dbg dbgl doalist
             doeseq dohash dohashk dohashv dolists dorange dorangei doseq doseqs
-            dosublists enumerate flet* fn hash-table-keys hash-table-values
-            if-let if-not iota keep-if keep-if-not last-elt let1 looping m-v-b
-            make-keyword mklist once-only plist-keys plist-values pmx pr prn
-            prog1-let prs psx range recursively repeat retriable split
-            split-sequence split-sequence-if split-sequence-if-not spr sprn
-            sprs string-ends-with-p string-starts-with-p subdivide symb take
-            undefclass undefconstant undefmacro undefmethod undefpackage
-            undefparameter undefun undefvar until value-at w/gensyms w/slots
-            when-let when-let* when-not while while-not with-gensyms
-            with-unique-names zapf ~> ~>>)))
+            dosublists econd enumerate flet* fn hash-table-keys
+            hash-table-values if-let if-not iota keep-if keep-if-not last-elt
+            let1 looping m-v-b make-keyword mklist once-only epcase plist-keys
+            plist-values pmx pr prn prog1-let prs psx range recursively repeat
+            retriable split split-sequence split-sequence-if
+            split-sequence-if-not spr sprn sprs string-ends-with-p
+            string-starts-with-p subdivide symb take undefclass undefconstant
+            undefmacro undefmethod undefpackage undefparameter undefun undefvar
+            until value-at w/gensyms w/slots when-let when-let* when-not while
+            while-not with-gensyms with-unique-names zapf ~> ~>>)))
 
 ;;;; END OF mlutils.lisp ;;;;

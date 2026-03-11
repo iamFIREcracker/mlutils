@@ -322,6 +322,36 @@ Personal list of utils to make Common Lisp feel a bit more like home
     - `var` can be a lambda-list
 
 
+<a id="x-28MLUTILS-3AECOND-20MGL-PAX-3AMACRO-29"></a>
+
+- [macro] **ECOND** *&REST CLAUSES*
+
+    Like [`COND`][5854], except `ECOND` will signal an `ERROR`([`0`][d162] [`1`][35ba]) if none of the `clauses` match.
+    `ECOND` is to `COND` what [`ECASE`][c036] is to [`CASE`][b23d].
+    
+    Each clause should be of the form (test-form form\*), where test-form is evaluated
+    first, and if it returns true, the remaining forms in that clause are evaluated
+    and the last value is returned.
+    
+    If no test-form evaluates to true, `ECOND` signals an error, unlike `COND` which
+    would return `NIL`.
+    
+    Examples:
+    
+        (econd ((> x 10) (print "Greater than 10"))
+               ((< x 0)  (print "Negative")))
+        ;; Signals error if x is between 0 and 10 inclusive
+        
+        (econd ((null lst) nil)
+               ((consp lst) (car lst)))
+        ;; Signals error if lst is neither NIL nor a CONS
+        
+        ;; Compare with regular COND:
+        (cond ((> x 10) (print "Greater than 10"))
+              ((< x 0)  (print "Negative")))
+        ;; Returns NIL if x is between 0 and 10 inclusive
+
+
 <a id="x-28MLUTILS-3AENUMERATE-20GENERIC-FUNCTION-29"></a>
 
 - [generic-function] **ENUMERATE** *X &KEY START*
@@ -506,6 +536,48 @@ Personal list of utils to make Common Lisp feel a bit more like home
           (let ((y 0)) (cons1 (incf y))) => (1 . 1)
 
 
+<a id="x-28MLUTILS-3APCASE-20MGL-PAX-3AMACRO-29"></a>
+
+- [macro] **PCASE** *PREDICATE DATUM &REST CLAUSES*
+
+    `PCASE` (predicate-case) and `EPCASE` are macros that allow the conditional
+    execution of a body of forms in a clause that is selected by matching `datum`
+    against the clause key using `predicate`.
+    
+    Arguments:
+    
+    predicate - A function of two arguments that compares `datum` with each clause key
+    datum     - The value to match against clause keys
+    clauses   - List of clauses of the form (key form\*)
+    
+    Each clause's key is compared to `datum` using predicate. When a match is found,
+    the remaining forms in that clause are evaluated and the last value is returned.
+    If no clauses match, `PCASE` will return `NIL`, while `EPCASE` will signal a non
+    coninuable error.
+    
+    Examples:
+    
+        ;; String matching example
+        (pcase string= gate
+          ("AND" (print 'and-gate))
+          ("OR"  (print 'or-gate))
+          ("XOR" (print 'xor-gate)))
+        
+        ;; Sequence prefix matching
+        (pcase mismatch command
+          ("help"    (show-help))
+          ("version" (show-version))
+          ("quit"    (quit-application)))
+        
+        ;; Custom predicate example
+        (pcase (lambda (x y) (< (abs (- x y)) 0.001))
+           value
+           (1.0 "approximately one")
+           (2.0 "approximately two"))
+    
+    Notes:
+    - Datum is evaluated exactly once
+
 <a id="x-28MLUTILS-3APLIST-KEYS-20FUNCTION-29"></a>
 
 - [function] **PLIST-KEYS** *PLIST*
@@ -542,12 +614,25 @@ Personal list of utils to make Common Lisp feel a bit more like home
 
 <a id="x-28MLUTILS-3APROG1-LET-20MGL-PAX-3AMACRO-29"></a>
 
-- [macro] **PROG1-LET** *(NAME RESULT-FORM) &BODY BODY*
+- [macro] **PROG1-LET** *NAME RESULT-FORM &BODY BODY*
 
-    Like [`PROG1`][2053], except it lets you bind the result of the `result-form` (i.e., the returned
-    form) to `name` (via [`LET`][4853]) for the scope of `body`.
+    Evaluates `result-form`, binds its value to `name`, executes `body`, and
+    finally return `name`.  Similar to [`PROG1`][2053] but maintains the binding of
+    the result throughout `body`'s execution.
     
-    Inspired by ActiveSupport: Object#returning
+    Example:
+    
+        (prog1-let x (list 1 2 3)
+           (setf (first x) 10)    ; modifies the list
+           (print x))             ; prints (10 2 3)
+        => (10 2 3)               ; returns the modified list
+        
+        (prog1-let x (make-hash-table)
+           (setf (gethash 'hello x) t)                   ; modifies the hash-table
+           (setf (gethash 'world x) t)                   ; modifies it again
+        => #<HASH-TABLE :TEST EQL :COUNT 2 {700AB03913}> ; returns the initialized hash-table
+    
+    Inspired by ActiveSupport's Object#returning from Ruby on Rails:
     https://weblog.jamisbuck.org/2006/10/27/mining-activesupport-object-returning.html
 
 <a id="x-28MLUTILS-3APRS-20FUNCTION-29"></a>
@@ -595,6 +680,9 @@ Personal list of utils to make Common Lisp feel a bit more like home
     `bindings` should contain a list of symbols and (optional) starting values.
     
     In `body` the symbol `recur` will be bound to the function for recurring.
+    
+    Note: `RECURSIVELY` expansion is wrapped inside a `NIL` [`BLOCK`][d2d8], which makes it super
+    convinient to break out of the recursion loop with a simple call to [`RETURN`][5b0b].
 
 <a id="x-28MLUTILS-3AREPEAT-20MGL-PAX-3AMACRO-29"></a>
 
@@ -1008,7 +1096,9 @@ Personal list of utils to make Common Lisp feel a bit more like home
   [4a86]: http://www.lispworks.com/documentation/HyperSpec/Body/f_subseq.htm "SUBSEQ (MGL-PAX:CLHS FUNCTION)"
   [4dee]: http://www.lispworks.com/documentation/HyperSpec/Body/t_number.htm "NUMBER (MGL-PAX:CLHS CLASS)"
   [570e]: http://www.lispworks.com/documentation/HyperSpec/Body/m_defpar.htm "DEFPARAMETER (MGL-PAX:CLHS MGL-PAX:MACRO)"
+  [5854]: http://www.lispworks.com/documentation/HyperSpec/Body/m_cond.htm "COND (MGL-PAX:CLHS MGL-PAX:MACRO)"
   [5a85]: http://www.lispworks.com/documentation/HyperSpec/Body/f_slt_va.htm "SLOT-VALUE (MGL-PAX:CLHS FUNCTION)"
+  [5b0b]: http://www.lispworks.com/documentation/HyperSpec/Body/m_return.htm "RETURN (MGL-PAX:CLHS MGL-PAX:MACRO)"
   [5c01]: http://www.lispworks.com/documentation/HyperSpec/Body/m_lambda.htm "LAMBDA (MGL-PAX:CLHS MGL-PAX:MACRO)"
   [609c]: http://www.lispworks.com/documentation/HyperSpec/Body/f_fmakun.htm "FMAKUNBOUND (MGL-PAX:CLHS FUNCTION)"
   [625d]: http://www.lispworks.com/documentation/HyperSpec/Body/m_multip.htm "MULTIPLE-VALUE-BIND (MGL-PAX:CLHS MGL-PAX:MACRO)"
@@ -1031,12 +1121,15 @@ Personal list of utils to make Common Lisp feel a bit more like home
   [a843]: http://www.lispworks.com/documentation/HyperSpec/Body/t_std_ob.htm "STANDARD-OBJECT (MGL-PAX:CLHS CLASS)"
   [ac48]: http://www.lispworks.com/documentation/HyperSpec/Body/f_mexp_.htm "MACROEXPAND-1 (MGL-PAX:CLHS FUNCTION)"
   [b105]: http://www.lispworks.com/documentation/HyperSpec/Body/m_destru.htm "DESTRUCTURING-BIND (MGL-PAX:CLHS MGL-PAX:MACRO)"
+  [b23d]: http://www.lispworks.com/documentation/HyperSpec/Body/m_case_.htm "CASE (MGL-PAX:CLHS MGL-PAX:MACRO)"
   [b491]: http://www.lispworks.com/documentation/HyperSpec/Body/d_ignore.htm "IGNORABLE (MGL-PAX:CLHS DECLARATION)"
   [b93c]: http://www.lispworks.com/documentation/HyperSpec/Body/t_string.htm "STRING (MGL-PAX:CLHS CLASS)"
   [baaf]: http://www.lispworks.com/documentation/HyperSpec/Body/m_when_.htm "WHEN (MGL-PAX:CLHS MGL-PAX:MACRO)"
+  [c036]: http://www.lispworks.com/documentation/HyperSpec/Body/m_case_.htm "ECASE (MGL-PAX:CLHS MGL-PAX:MACRO)"
   [c2ef]: http://www.lispworks.com/documentation/HyperSpec/Body/s_flet_.htm "LABELS (MGL-PAX:CLHS MGL-PAX:MACRO)"
   [cb79]: #x-28MLUTILS-3AASSOC-VALUE-20FUNCTION-29 "MLUTILS:ASSOC-VALUE FUNCTION"
   [d162]: http://www.lispworks.com/documentation/HyperSpec/Body/e_error.htm "ERROR (MGL-PAX:CLHS CONDITION)"
+  [d2d8]: http://www.lispworks.com/documentation/HyperSpec/Body/s_block.htm "BLOCK (MGL-PAX:CLHS MGL-PAX:MACRO)"
   [d5a2]: http://www.lispworks.com/documentation/HyperSpec/Body/f_car_c.htm "CAR (MGL-PAX:CLHS FUNCTION)"
   [d675]: http://www.lispworks.com/documentation/HyperSpec/Body/f_append.htm "APPEND (MGL-PAX:CLHS FUNCTION)"
   [d6a5]: #x-28MLUTILS-3ADOSEQ-20MGL-PAX-3AMACRO-29 "MLUTILS:DOSEQ MGL-PAX:MACRO"

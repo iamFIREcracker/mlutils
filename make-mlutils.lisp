@@ -41,6 +41,7 @@
                             (doseq pax:macro)
                             (doseqs pax:macro)
                             (dosublists pax:macro)
+                            (econd pax:macro)
                             (enumerate generic-function)
                             (flet* pax:macro)
                             (fn pax:macro)
@@ -58,6 +59,7 @@
                             (make-keyword function)
                             (mklist function)
                             (once-only pax:macro)
+                            (pcase pax:macro)
                             (plist-keys function)
                             (plist-values function)
                             (pmx pax:macro)
@@ -100,6 +102,7 @@
                             (zapf pax:macro)
                             (~> pax:macro)
                             (~>> pax:macro)
+                            ; (slice function)
 
                             ))
 
