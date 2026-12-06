@@ -4,14 +4,131 @@
 
 ## Table of Contents
 
-- [1 Reference][44b5]
+- [1 Syntax][b3b3]
+- [2 Reference][44b5]
 
 ###### \[in package MLUTILS\]
 Personal list of utils to make Common Lisp feel a bit more like home
 
+<a id="x-28MLUTILS-3A-40MLUTILS-SYNTAX-20MGL-PAX-3ASECTION-29"></a>
+
+## 1 Syntax
+
+MLUTILS defines a named readtable, [`:MLUTILS-SYNTAX`][821b], with a few reader
+macros on top of the standard syntax.
+
+<a id="x-28-3AMLUTILS-SYNTAX-20READTABLE-29"></a>
+
+- [readtable] **:MLUTILS-SYNTAX**
+
+    The standard readtable, extended with:
+    
+    - `[` and `]`, for partial application (see [`OPENING-BRAKET-READER`][409a])
+    
+    - `~`, for dot chains (see [`TILDE-READER`][a344])
+    
+    - `#;`, to discard the rest of the file (see [`SHARP-SEMICOLON-READER`][8b4f])
+    
+    Enable it with:
+    
+        (named-readtables:in-readtable :mlutils-syntax)
+
+
+<a id="x-28MLUTILS-3AOPENING-BRAKET-READER-20FUNCTION-29"></a>
+
+- [function] **OPENING-BRAKET-READER** *STREAM CHAR*
+
+    Reader for the \[ macro character: reads forms up to the matching \], and
+    emits a `LAMBDA`([`0`][e400] [`1`][5c01]) expression whose body is the list of those forms.
+    
+        [fn arg1 arg2 ...]  =>  (lambda (...) (fn arg1 arg2 ...))
+    
+    Inside the brackets, the arguments of the generated lambda are accessible
+    via the following symbols:
+    
+    - `_`, `%`, or `%1`: the first argument
+    
+    - `%2`, `%3`, ..., `%n`: the second, third, ..., n-th argument
+    
+    - `%&`: the list of the arguments after the highest positional one
+      referenced (all of them, if none of the above is referenced)
+    
+    All arguments are optional: missing ones default to `NIL`, and extra ones
+    are collected into `%&`.
+    
+    \[ \] expressions can be nested; inside the inner one, the symbols above refer
+    to the arguments of the inner lambda.
+    
+    Examples:
+    
+        (mapcar [* % 2] (list 1 2 3))
+        ;; => (2 4 6)
+        
+        (reduce [+ %1 %2] (list 1 2 3))
+        ;; => 6
+        
+        (funcall [list %3 %1] :a :b :c)
+        ;; => (:C :A)
+        
+        (funcall [list* %1 %&] :a :b :c)
+        ;; => (:A :B :C)
+        
+        (funcall [apply #'+ %&] 1 2 3)
+        ;; => 6
+        
+        (funcall [mapcar [* % 10] %&] 1 2)
+        ;; => (10 20)
+    
+    \[ is registered as a non-terminating macro character, so a \[ in the middle of
+    a token is a plain constituent: `foo[` reads as the symbol `FOO[`.
+
+<a id="x-28MLUTILS-3ATILDE-READER-20FUNCTION-29"></a>
+
+- [function] **TILDE-READER** *STREAM CHAR*
+
+    Reader for the ~ macro character: reads a dot chain, and emits nested
+    function calls, each segment being applied to the result of the previous
+    one.
+    
+        ~a.b.c  =>  (c (b a))
+        ~a      =>  a
+    
+    A dot chain ends at the first whitespace or terminating macro character
+    (parentheses, \], semicolon, double quote, quote, backquote, or comma).  Each segment is read with
+    [`READ-FROM-STRING`][d813], so it can be any object whose printed representation
+    contains none of those characters, nor a dot (e.g. `~foo.1` reads as
+    `(1 FOO)`); in practice, segments are symbols.
+    
+    Examples:
+    
+        ~person.name               ;; => (NAME PERSON)
+        (setf ~person.name "Bob")  ;; => (SETF (NAME PERSON) "Bob")
+        ~config.db.host            ;; => (HOST (DB CONFIG))
+        [~%.address.city]          ;; => (LAMBDA (...) ... (CITY (ADDRESS %)))
+    
+    ~ is processed as a dot chain only when followed by an alphanumeric
+    character, or by one of the characters in `"_%*&"`; otherwise, the token is read
+    with the standard syntax, so symbols such as [`~>`][fd16] and [`~>>`][91d4] keep on working.
+    
+    ~ is registered as a non-terminating macro character, so a ~ in the middle of
+    a token is a plain constituent: `foo~bar` still reads as a single symbol.
+
+<a id="x-28MLUTILS-3ASHARP-SEMICOLON-READER-20FUNCTION-29"></a>
+
+- [function] **SHARP-SEMICOLON-READER** *STREAM SUB-CHAR NUMARG*
+
+    Reader for the #; dispatch macro character: discards everything from #;
+    up to the end of `stream`, like Perl's `__END__`.
+    
+    Use it to stop [`LOAD`][b5ec] or [`COMPILE-FILE`][0b69] from going past a certain point of a
+    file, e.g. to keep scratch code or notes at the bottom of it.
+    
+    Note: this is *not* the Scheme / Racket datum comment, which skips the next
+    form only; `(list #; 1 2)` signals an [`END-OF-FILE`][fe09] error.
+
 <a id="x-28MLUTILS-3A-40MLUTILS-REFERENCE-20MGL-PAX-3ASECTION-29"></a>
 
-## 1 Reference
+## 2 Reference
 
 <a id="x-28MLUTILS-3A-40-20MGL-PAX-3AMACRO-29"></a>
 
@@ -1068,6 +1185,7 @@ Personal list of utils to make Common Lisp feel a bit more like home
   [077a]: http://www.lispworks.com/documentation/HyperSpec/Body/t_kwd.htm "KEYWORD (MGL-PAX:CLHS TYPE)"
   [091c]: http://www.lispworks.com/documentation/HyperSpec/Body/s_flet_.htm "FLET (MGL-PAX:CLHS MGL-PAX:MACRO)"
   [0a82]: #x-28MLUTILS-3AUNDEFUN-20MGL-PAX-3AMACRO-29 "MLUTILS:UNDEFUN MGL-PAX:MACRO"
+  [0b69]: http://www.lispworks.com/documentation/HyperSpec/Body/f_cmp_fi.htm "COMPILE-FILE (MGL-PAX:CLHS FUNCTION)"
   [0cc3]: http://www.lispworks.com/documentation/HyperSpec/Body/s_progn.htm "PROGN (MGL-PAX:CLHS MGL-PAX:MACRO)"
   [0e59]: http://www.lispworks.com/documentation/HyperSpec/Body/f_gensym.htm "GENSYM (MGL-PAX:CLHS FUNCTION)"
   [1013]: http://www.lispworks.com/documentation/HyperSpec/Body/f_not.htm "NOT (MGL-PAX:CLHS FUNCTION)"
@@ -1088,6 +1206,7 @@ Personal list of utils to make Common Lisp feel a bit more like home
   [329a]: http://www.lispworks.com/documentation/HyperSpec/Body/f_del_pk.htm "DELETE-PACKAGE (MGL-PAX:CLHS FUNCTION)"
   [35b1]: http://www.lispworks.com/documentation/HyperSpec/Body/f_makunb.htm "MAKUNBOUND (MGL-PAX:CLHS FUNCTION)"
   [35ba]: http://www.lispworks.com/documentation/HyperSpec/Body/f_error.htm "ERROR (MGL-PAX:CLHS FUNCTION)"
+  [409a]: #x-28MLUTILS-3AOPENING-BRAKET-READER-20FUNCTION-29 "MLUTILS:OPENING-BRAKET-READER FUNCTION"
   [425d]: http://www.lispworks.com/documentation/HyperSpec/Body/m_and.htm "AND (MGL-PAX:CLHS MGL-PAX:MACRO)"
   [4336]: http://www.lispworks.com/documentation/HyperSpec/Body/03_da.htm '"3.4.1" (MGL-PAX:CLHS MGL-PAX:SECTION)'
   [44b5]: #x-28MLUTILS-3A-40MLUTILS-REFERENCE-20MGL-PAX-3ASECTION-29 "Reference"
@@ -1110,19 +1229,25 @@ Personal list of utils to make Common Lisp feel a bit more like home
   [79d8]: http://www.lispworks.com/documentation/HyperSpec/Body/t_list.htm "LIST (MGL-PAX:CLHS CLASS)"
   [7de6]: http://www.lispworks.com/documentation/HyperSpec/Body/m_w_slts.htm "WITH-SLOTS (MGL-PAX:CLHS MGL-PAX:MACRO)"
   [81f7]: http://www.lispworks.com/documentation/HyperSpec/Body/s_fn.htm "FUNCTION (MGL-PAX:CLHS MGL-PAX:MACRO)"
+  [821b]: #x-28-3AMLUTILS-SYNTAX-20READTABLE-29 ":MLUTILS-SYNTAX READTABLE"
   [87a5]: #x-28MLUTILS-3AUNDEFVAR-20MGL-PAX-3AMACRO-29 "MLUTILS:UNDEFVAR MGL-PAX:MACRO"
   [8934]: http://www.lispworks.com/documentation/HyperSpec/Body/m_defcon.htm "DEFCONSTANT (MGL-PAX:CLHS MGL-PAX:MACRO)"
+  [8b4f]: #x-28MLUTILS-3ASHARP-SEMICOLON-READER-20FUNCTION-29 "MLUTILS:SHARP-SEMICOLON-READER FUNCTION"
   [8b63]: #x-28MLUTILS-3ALET1-20MGL-PAX-3AMACRO-29 "MLUTILS:LET1 MGL-PAX:MACRO"
+  [91d4]: #x-28MLUTILS-3A-7E-3E-3E-20MGL-PAX-3AMACRO-29 "MLUTILS:~>> MGL-PAX:MACRO"
   [954a]: http://www.lispworks.com/documentation/HyperSpec/Body/t_not.htm "NOT (MGL-PAX:CLHS TYPE)"
   [9b43]: http://www.lispworks.com/documentation/HyperSpec/Body/m_defpkg.htm "DEFPACKAGE (MGL-PAX:CLHS MGL-PAX:MACRO)"
   [a138]: http://www.lispworks.com/documentation/HyperSpec/Body/m_setf_.htm "SETF (MGL-PAX:CLHS MGL-PAX:MACRO)"
+  [a344]: #x-28MLUTILS-3ATILDE-READER-20FUNCTION-29 "MLUTILS:TILDE-READER FUNCTION"
   [a458]: http://www.lispworks.com/documentation/HyperSpec/Body/m_rst_ca.htm "RESTART-CASE (MGL-PAX:CLHS MGL-PAX:MACRO)"
   [a6cc]: http://www.lispworks.com/documentation/HyperSpec/Body/f_gethas.htm "GETHASH (MGL-PAX:CLHS FUNCTION)"
   [a843]: http://www.lispworks.com/documentation/HyperSpec/Body/t_std_ob.htm "STANDARD-OBJECT (MGL-PAX:CLHS CLASS)"
   [ac48]: http://www.lispworks.com/documentation/HyperSpec/Body/f_mexp_.htm "MACROEXPAND-1 (MGL-PAX:CLHS FUNCTION)"
   [b105]: http://www.lispworks.com/documentation/HyperSpec/Body/m_destru.htm "DESTRUCTURING-BIND (MGL-PAX:CLHS MGL-PAX:MACRO)"
   [b23d]: http://www.lispworks.com/documentation/HyperSpec/Body/m_case_.htm "CASE (MGL-PAX:CLHS MGL-PAX:MACRO)"
+  [b3b3]: #x-28MLUTILS-3A-40MLUTILS-SYNTAX-20MGL-PAX-3ASECTION-29 "Syntax"
   [b491]: http://www.lispworks.com/documentation/HyperSpec/Body/d_ignore.htm "IGNORABLE (MGL-PAX:CLHS DECLARATION)"
+  [b5ec]: http://www.lispworks.com/documentation/HyperSpec/Body/f_load.htm "LOAD (MGL-PAX:CLHS FUNCTION)"
   [b93c]: http://www.lispworks.com/documentation/HyperSpec/Body/t_string.htm "STRING (MGL-PAX:CLHS CLASS)"
   [baaf]: http://www.lispworks.com/documentation/HyperSpec/Body/m_when_.htm "WHEN (MGL-PAX:CLHS MGL-PAX:MACRO)"
   [c036]: http://www.lispworks.com/documentation/HyperSpec/Body/m_case_.htm "ECASE (MGL-PAX:CLHS MGL-PAX:MACRO)"
@@ -1133,6 +1258,7 @@ Personal list of utils to make Common Lisp feel a bit more like home
   [d5a2]: http://www.lispworks.com/documentation/HyperSpec/Body/f_car_c.htm "CAR (MGL-PAX:CLHS FUNCTION)"
   [d675]: http://www.lispworks.com/documentation/HyperSpec/Body/f_append.htm "APPEND (MGL-PAX:CLHS FUNCTION)"
   [d6a5]: #x-28MLUTILS-3ADOSEQ-20MGL-PAX-3AMACRO-29 "MLUTILS:DOSEQ MGL-PAX:MACRO"
+  [d813]: http://www.lispworks.com/documentation/HyperSpec/Body/f_rd_fro.htm "READ-FROM-STRING (MGL-PAX:CLHS FUNCTION)"
   [dae6]: http://www.lispworks.com/documentation/HyperSpec/Body/f_string.htm "STRING (MGL-PAX:CLHS FUNCTION)"
   [dd55]: http://www.lispworks.com/documentation/HyperSpec/Body/t_and.htm "AND (MGL-PAX:CLHS TYPE)"
   [e22b]: http://www.lispworks.com/documentation/HyperSpec/Body/f_aref.htm "AREF (MGL-PAX:CLHS FUNCTION)"
@@ -1147,6 +1273,8 @@ Personal list of utils to make Common Lisp feel a bit more like home
   [f472]: http://www.lispworks.com/documentation/HyperSpec/Body/m_defun.htm "DEFUN (MGL-PAX:CLHS MGL-PAX:MACRO)"
   [f73d]: #x-28MLUTILS-3AUNDEFMACRO-20MGL-PAX-3AMACRO-29 "MLUTILS:UNDEFMACRO MGL-PAX:MACRO"
   [fc69]: http://www.lispworks.com/documentation/HyperSpec/Body/f_values.htm "VALUES (MGL-PAX:CLHS FUNCTION)"
+  [fd16]: #x-28MLUTILS-3A-7E-3E-20MGL-PAX-3AMACRO-29 "MLUTILS:~> MGL-PAX:MACRO"
+  [fe09]: http://www.lispworks.com/documentation/HyperSpec/Body/e_end_of.htm "END-OF-FILE (MGL-PAX:CLHS CONDITION)"
 
 * * *
 ###### \[generated by [MGL-PAX](https://github.com/melisgl/mgl-pax)\]
